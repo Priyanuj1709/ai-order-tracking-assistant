@@ -8,3 +8,8 @@
 | D4 | Mock order database: 5 hard-coded orders, validated with a Pydantic `Order` model | No real system available; validation guarantees the data the assistant reads is well-formed | Small, static data; a real system would replace `find_order()` only |
 | D5 | Order IDs are 5-digit strings, not integers | IDs are labels (no maths on them) and could have leading zeros | — |
 | D6 | Order 99999 deliberately absent | Needed to test the "nonexistent order" requirement | — |
+| D7 | Separate Pydantic model (`OrderLookupArgs`) validates the LLM's tool arguments | The LLM's output is untrusted input; it must be checked before touching the database | — |
+| D8 | Tidy up harmless variations (spaces, leading "#", number vs text) but reject anything else | `#12345` clearly means 12345; guessing at unclear input could return the wrong customer's order | Some unusual but valid formats may be rejected |
+| D9 | Tool always returns a result dict (`ok`, `error_type`, `message`), never raises | Errors become information the LLM can explain politely; the conversation never crashes | — |
+| D10 | Tool registry: only listed functions can be executed | The LLM cannot trigger arbitrary code | — |
+| D11 | One order number per tool call; several orders = several calls | Simpler validation; standard pattern | A 3B model may not reliably make multiple calls; tested in Steps 4–5 |
