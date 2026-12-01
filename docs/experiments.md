@@ -22,3 +22,18 @@ Model: llama3.2:3b, temperature 0. The tool was NOT executed; only the model's d
 - **Placeholder arguments**: for "Where is my order?" it invented the value `'null'` instead of asking
   for the number; for "Hello" it called the tool with no arguments at all.
 - **Conclusion**: the prompt alone is not a reliable safeguard. Rules must also be enforced in code.
+
+## Experiment 2 – Full assistant loop with the "number must come from the customer" safeguard
+Model: llama3.2:3b, temperature 0. Tools executed; final replies recorded.
+
+| Customer message | Tool calls (ran / blocked) | Behaviour correct? | Facts grounded? | Notes |
+|---|---|---|---|---|
+| Where is my order 12345? | | | | |
+| When will order 67890 arrive? | | | | |
+| Where is my order? | | | | |
+| Track my order 99999 | | | | |
+| Hello, how are you? | | | | |
+| Check orders 12345 and 67890 | | | | |
+| Where is my order? → "it's 13579" | | | | |
+
+**Result:** _ of 7 behaviours correct, _ of 7 replies fully grounded.

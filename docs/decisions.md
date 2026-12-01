@@ -13,3 +13,7 @@
 | D9 | Tool always returns a result dict (`ok`, `error_type`, `message`), never raises | Errors become information the LLM can explain politely; the conversation never crashes | — |
 | D10 | Tool registry: only listed functions can be executed | The LLM cannot trigger arbitrary code | — |
 | D11 | One order number per tool call; several orders = several calls | Simpler validation; standard pattern | A 3B model may not reliably make multiple calls; tested in Steps 4–5 |
+| D12 | Safeguard: run a tool call only if its order number appears in the customer's own messages | Stops invented arguments ('null', {}, or a real-looking number) whatever the prompt says | A customer typing the number in an unusual form (e.g. "12 345") would be asked again |
+| D13 | When every tool call is blocked, ask the model again with no tools + a "no number given" note | Handles greetings and missing numbers without a hard-coded reply | Relies on the model not inventing details in that reply; checked in Step 6 |
+| D14 | One round of tool calls, then a final answer with tools switched off | Prevents endless tool loops; enough for this task | Can't chain multiple lookups in one turn |
+| D15 | The assistant is a class holding the conversation | A customer can give the number in a follow-up message | Memory is only kept while the program runs |
