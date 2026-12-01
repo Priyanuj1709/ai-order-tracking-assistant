@@ -1,9 +1,9 @@
-"""the full assistant loop."""
 import json
 import re
 
 import ollama
 
+from grounding import check_reply, template_reply
 from tools import TOOL_SCHEMAS, execute_tool_call
 
 MODEL = "llama3.2:3b"
@@ -20,14 +20,23 @@ SYSTEM_PROMPT = (
     "politely, for example that the order could not be found."
 )
 
-
 NO_NUMBER_NOTE = (
     "The customer has not given an order number in this conversation. "
     "Do not state any order status, date or item. If they are asking about an order, "
     "politely ask for their 5-digit order number; otherwise just reply to what they said."
 )
 
-ORDER_NUMBER_PATTERN = re.compile(r"\b\d{5}\b")   # exactly 5 digits, as a whole word
+ANSWER_NOTE = (
+    "You have just received order information from the get_order_status tool. "
+    "Now write the reply to the customer. For EVERY order that was looked up: "
+    "if ok is true, give the order number, its status and its estimated delivery date "
+    "(or the date it was delivered); if ok is false, say clearly that this order number "
+    "could not be found and ask the customer to check it. "
+    "Use only the information in the tool results. Do not ask whether they want help: "
+    "give the information."
+)
+
+ORDER_NUMBER_PATTERN = re.compile(r"\b\d{5}\b")
 
 
 class OrderAssistant:
@@ -42,6 +51,9 @@ class OrderAssistant:
                 ids.update(ORDER_NUMBER_PATTERN.findall(message["content"]))
         return ids
 
+    def with_note(self, note: str) -> list:
+        return [{"role": "system", "content": SYSTEM_PROMPT + "\n\n" + note}] + self.messages[1:]
+
     def ask(self, customer_text: str) -> dict:
         self.messages.append({"role": "user", "content": customer_text})
         trace = {"tool_calls": [], "blocked": [], "results": []}
@@ -50,7 +62,7 @@ class OrderAssistant:
                                tools=TOOL_SCHEMAS, options=OPTIONS).message
 
         if not decision.tool_calls:
-            reply = decision.content                    
+            reply = decision.content
         else:
             allowed_ids = self.customer_order_ids()
             tool_messages, ran_any = [], False
@@ -61,9 +73,8 @@ class OrderAssistant:
                 requested = str(args.get("order_id", "")).strip().lstrip("#")
                 trace["tool_calls"].append({"name": name, "arguments": args})
 
-                
                 if requested in allowed_ids:
-                    result = execute_tool_call(name, args)   
+                    result = execute_tool_call(name, args)
                     ran_any = True
                 else:
                     result = {"ok": False, "error_type": "order_id_not_from_customer",
@@ -76,16 +87,19 @@ class OrderAssistant:
                                       "content": json.dumps(result)})
 
             if ran_any:
-               
                 self.messages.append(decision)
                 self.messages.extend(tool_messages)
-                final = ollama.chat(model=MODEL, messages=self.messages, options=OPTIONS)
+                final = ollama.chat(model=MODEL, messages=self.with_note(ANSWER_NOTE),
+                                    options=OPTIONS)
             else:
-                
-                final = ollama.chat(model=MODEL, options=OPTIONS,
-                                    messages=self.messages + [{"role": "system",
-                                                               "content": NO_NUMBER_NOTE}])
+                final = ollama.chat(model=MODEL, messages=self.with_note(NO_NUMBER_NOTE),
+                                    options=OPTIONS)
             reply = final.message.content
+
+        trace["llm_reply"] = reply
+        trace["grounding_problems"] = check_reply(reply, trace["results"])
+        if trace["grounding_problems"]:
+            reply = template_reply(trace["results"])
 
         self.messages.append({"role": "assistant", "content": reply})
         trace["reply"] = reply
@@ -93,11 +107,12 @@ class OrderAssistant:
 
 
 def show(customer_text: str, trace: dict) -> None:
-    """Print one exchange in a readable way."""
     print(f"\nCustomer:  {customer_text}")
     for call in trace["tool_calls"]:
         status = "BLOCKED" if call in trace["blocked"] else "ran"
         print(f"  tool:     {call['name']}({call['arguments']})  [{status}]")
+    if trace["grounding_problems"]:
+        print(f"  check:    FAILED {trace['grounding_problems']} -> template used")
     print(f"Assistant: {trace['reply']}")
 
 
@@ -106,10 +121,10 @@ if __name__ == "__main__":
     for text in ["Where is my order 12345?", "When will order 67890 arrive?",
                  "Where is my order?", "Track my order 99999",
                  "Hello, how are you?", "Check orders 12345 and 67890"]:
-        bot = OrderAssistant()          # fresh conversation for each scenario
+        bot = OrderAssistant()
         show(text, bot.ask(text))
 
     print("\n=== Bonus: a two-message conversation ===")
-    bot = OrderAssistant()              # the SAME assistant for both messages
+    bot = OrderAssistant()
     for text in ["Where is my order?", "Oh sorry, it's 13579"]:
         show(text, bot.ask(text))
