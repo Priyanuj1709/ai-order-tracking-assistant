@@ -17,3 +17,11 @@
 | D13 | When every tool call is blocked, ask the model again with no tools + a "no number given" note | Handles greetings and missing numbers without a hard-coded reply | Relies on the model not inventing details in that reply; checked in Step 6 |
 | D14 | One round of tool calls, then a final answer with tools switched off | Prevents endless tool loops; enough for this task | Can't chain multiple lookups in one turn |
 | D15 | The assistant is a class holding the conversation | A customer can give the number in a follow-up message | Memory is only kept while the program runs |
+| D16 | Extra instructions are merged into the first system message, never appended at the end | An end-of-conversation system message made Llama 3.2 print a stray "assistant" header (Experiment 2) | — |
+| D17 | Explicit answer-time instruction (ANSWER_NOTE) after tool results | Without it the model ignored results for two orders and didn't say 99999 was not found (Experiment 2) | Prompt-based; Step 6 adds a code check |
+| D18 | Code-based grounding check on every reply (order numbers, dates, unsupported claims, wrong status, completeness) | Experiment 3: the model attached a real date to the wrong event ("shipped on 2026-12-04"); prompts alone don't prevent this | Rule-based: can miss unusual phrasings; status check only when ≤1 order |
+| D19 | If the check fails, replace the reply with a template built from the data | Guarantees no fabricated information reaches the customer | Template wording is plainer than the LLM's |
+| D20 | Checker is deliberately strict | A false alarm only costs style; a missed error costs customer trust | Some correct replies will be replaced |
+| D21 | Unit tests (tool, validation, grounding, template) run without the LLM | Fast, deterministic proof that the safeguards work | — |
+| D22 | Scenario tests check behaviour and facts, not exact wording | The model's phrasing varies between runs; what matters is the right tool, the right numbers and dates, and grounding | LLM tests are slower and could occasionally fail if the model's behaviour changes |
+| D23 | Terminal chat app with optional --debug view; any runtime error shown as a polite message | Lets a reviewer try the assistant; a customer never sees a crash | Terminal only, no web interface |
